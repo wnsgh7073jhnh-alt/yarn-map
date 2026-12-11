@@ -71,6 +71,8 @@ header small{color:var(--mute)}
 .tag.yes{background:#fde3e8;color:#b02a43;font-weight:600}.tag.likely{background:#fdf0f2;color:#b8566a}.tag.class{background:#e8ecf7;color:#4a5b8f}
 .legend{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--mute)}.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:4px;vertical-align:-1px}
 .ev{font-size:13px;background:#fff6f7;border-left:3px solid var(--red);border-radius:8px;padding:8px 10px}
+#backBtn{display:none;border:0;background:#f4eee6;color:var(--ink);border-radius:999px;min-width:44px;height:36px;padding:0 12px 0 8px;font:700 15px "Noto Sans KR";align-items:center;gap:2px;flex:none}
+.ios #backBtn{display:inline-flex}
 #mapSize{display:none;margin-left:auto;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;font:600 13px "Noto Sans KR";white-space:nowrap}
 @media(max-width:760px){
  body{grid-template-columns:1fr;grid-template-rows:auto var(--mh,30vh) 1fr}
@@ -93,7 +95,7 @@ header small{color:var(--mute)}
 </style>
 </head>
 <body>
-<header><h1>🧶 광주·전남 <span>뜨개실</span> 지도</h1><button id="mapSize" type="button">지도 크게</button><small>카카오맵 장소 정보·블로그 후기 기준 · 2026년 12월 11일 확인</small></header>
+<header><button id="backBtn" type="button" aria-label="뒤로가기">‹ 뒤로</button><h1>🧶 광주·전남 <span>뜨개실</span> 지도</h1><button id="mapSize" type="button">지도 크게</button><small>카카오맵 장소 정보·블로그 후기 기준 · 2026년 12월 11일 확인</small></header>
 <aside id="side">
  <div class="ctl">
   <input id="q" type="search" placeholder="가게 이름·동네 찾기">
@@ -175,12 +177,21 @@ function open(id){
  ${d.how!=='addr'?'<div class="note">지도 핀은 도로·동네 기준 대략적인 위치예요. 정확한 위치는 카카오맵/네이버지도 버튼으로 확인하세요.</div>':''}
  <div class="note">사진·방문자 후기·실시간 영업 여부는 카카오맵/네이버지도 버튼을 누르면 바로 볼 수 있어요. 공방(클래스 위주)은 실 판매를 안 할 수도 있으니 전화로 확인해 보세요.</div>
  </div>`;
+ if(!P.classList.contains('show')){try{history.pushState({panel:1},'')}catch(_){}}
  P.classList.add('show');
- P.querySelector('.x').onclick=()=>{P.classList.remove('show');};
+ P.querySelector('.x').onclick=()=>closePanel();
  P.querySelector('#favBtn').onclick=()=>{favs.has(id)?favs.delete(id):favs.add(id);saveFav();open(id);render();};
  P.querySelector('#copyBtn').onclick=async e=>{try{await navigator.clipboard.writeText(d.short);e.target.textContent='복사했어요';}catch(_){e.target.textContent=d.short;}};
  render();
 }
+function closePanel(fromPop){const P=document.getElementById('panel');if(!P.classList.contains('show'))return false;P.classList.remove('show');if(!fromPop&&history.state&&history.state.panel){try{history.back()}catch(_){}}return true;}
+addEventListener('popstate',()=>closePanel(true));
+if(/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))document.documentElement.classList.add('ios');
+document.getElementById('backBtn').addEventListener('click',()=>{
+ if(closePanel())return;
+ if(st.q||st.area||st.sell||st.open||st.rev||st.fav||st.near){st.q='';st.area='';st.sell=st.open=st.rev=st.fav=st.near=false;document.getElementById('q').value='';sel.value='';document.querySelectorAll('.chip.on').forEach(c=>c.classList.remove('on'));render();if(pts.length)map.fitBounds(pts,{padding:[20,20]});return;}
+ if(history.length>1)history.back();
+});
 document.getElementById('list').addEventListener('click',e=>{const li=e.target.closest('li[data-id]'); if(li) open(li.dataset.id);});
 document.getElementById('q').addEventListener('input',e=>{st.q=e.target.value;render();});
 sel.addEventListener('change',e=>{st.area=e.target.value;render();const r=filtered().filter(d=>d.lat!=null);if(r.length)map.fitBounds(r.map(d=>[d.lat,d.lon]),{padding:[30,30],maxZoom:15});});
