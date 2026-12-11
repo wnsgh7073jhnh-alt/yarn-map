@@ -71,8 +71,21 @@ header small{color:var(--mute)}
 .tag.yes{background:#fde3e8;color:#b02a43;font-weight:600}.tag.likely{background:#fdf0f2;color:#b8566a}.tag.class{background:#e8ecf7;color:#4a5b8f}
 .legend{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--mute)}.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:4px;vertical-align:-1px}
 .ev{font-size:13px;background:#fff6f7;border-left:3px solid var(--red);border-radius:8px;padding:8px 10px}
+#mapSize{display:none;margin-left:auto;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;font:600 13px "Noto Sans KR";white-space:nowrap}
 @media(max-width:760px){
- body{grid-template-columns:1fr;grid-template-rows:auto 48vh 1fr}
+ body{grid-template-columns:1fr;grid-template-rows:auto var(--mh,30vh) 1fr}
+ header{padding:calc(6px + env(safe-area-inset-top)) 12px 6px}
+ header h1{font-size:17px}
+ #mapSize{display:block}
+ .ctl{padding:8px 10px;gap:6px;grid-template-columns:minmax(0,1fr) 34%}
+ .ctl>input{grid-column:1}.ctl>.row:nth-of-type(1){grid-column:2}
+ .ctl>.row:nth-of-type(2),.ctl>.legend,.ctl>#count{grid-column:1/-1}
+ .ctl input,.ctl select{padding:7px 10px}
+ .ctl>.row:nth-of-type(2){flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -10px;padding:0 10px}
+ .chip{flex:none;padding:5px 11px;font-size:13px}
+ .legend{flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;font-size:11px;scrollbar-width:none}
+ #count{display:none}
+ #list li{padding:10px 12px}
  #wrap{grid-row:2}#side{grid-row:3;border-right:0;border-top:1px solid var(--line)}
  header small{display:none}
  #panel{top:auto;bottom:0;right:0;left:0;width:100%;max-height:85%;border-radius:16px 16px 0 0;position:fixed}
@@ -80,10 +93,10 @@ header small{color:var(--mute)}
 </style>
 </head>
 <body>
-<header><h1>🧶 광주·전남 <span>뜨개실</span> 지도</h1><small>카카오맵 장소 정보·블로그 후기 기준 · 2026년 12월 11일 확인</small></header>
+<header><h1>🧶 광주·전남 <span>뜨개실</span> 지도</h1><button id="mapSize" type="button">지도 크게</button><small>카카오맵 장소 정보·블로그 후기 기준 · 2026년 12월 11일 확인</small></header>
 <aside id="side">
  <div class="ctl">
-  <input id="q" type="search" placeholder="가게 이름, 동네로 찾기 (예: 서구, 순천, 니트)">
+  <input id="q" type="search" placeholder="가게 이름·동네 찾기">
   <div class="row">
    <select id="area" aria-label="지역"></select>
   </div>
@@ -113,7 +126,7 @@ let favs=new Set(); try{favs=new Set(JSON.parse(localStorage.getItem('yarnFavs')
 const saveFav=()=>{try{localStorage.setItem('yarnFavs',JSON.stringify([...favs]))}catch(e){}};
 const areas=[...new Set(DATA.map(d=>d.area))].sort((a,b)=>(b.startsWith('광주')-a.startsWith('광주'))||a.localeCompare(b,'ko'));
 const sel=document.getElementById('area');
-sel.innerHTML='<option value="">전체 지역 ('+DATA.length+')</option>'+areas.map(a=>`<option>${esc(a)}</option>`).join('');
+sel.innerHTML='<option value="">전체 ('+DATA.length+')</option>'+areas.map(a=>`<option>${esc(a)}</option>`).join('');
 const map=L.map('map',{zoomControl:true}).setView([35.0,126.9],9);
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
 const icon=(d,s)=>L.divIcon({className:'',html:`<div class="pin${favs.has(d.id)?' fav':' '+(d.sell||'')}${s?' sel':''}${d.how!=='addr'?' approx':''}"></div>`,iconSize:d.sell==='yes'?[30,30]:d.sell==='class'?[20,20]:d.sell==='unk'?[22,22]:[26,26],iconAnchor:d.sell==='yes'?[15,15]:d.sell==='class'?[10,10]:d.sell==='unk'?[11,11]:[13,13],riseOnHover:true});
@@ -179,6 +192,7 @@ document.getElementById('fNear').addEventListener('click',e=>{
  b.textContent='📍 찾는 중…';
  navigator.geolocation.getCurrentPosition(p=>{me={lat:p.coords.latitude,lon:p.coords.longitude};st.near=true;b.textContent='📍 내 주변';b.classList.add('on');L.circleMarker([me.lat,me.lon],{radius:8,color:'#3b6fb6',fillOpacity:.8}).addTo(map);map.setView([me.lat,me.lon],13);render();},()=>{b.textContent='위치 허용 필요';});
 });
+{const MS=[['30vh','지도 크게'],['62vh','목록 크게'],['14vh','지도 보통']];let mi=0;const mb=document.getElementById('mapSize');mb.addEventListener('click',()=>{mi=(mi+1)%MS.length;document.body.style.setProperty('--mh',MS[mi][0]);mb.textContent=MS[mi][1];setTimeout(()=>map.invalidateSize(),60);});}
 const pts=DATA.filter(d=>d.lat!=null).map(d=>[d.lat,d.lon]); if(pts.length) map.fitBounds(pts,{padding:[20,20]});
 render();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
