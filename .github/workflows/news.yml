@@ -1,0 +1,57 @@
+name: 뜨개 소식 갱신
+on:
+  schedule:
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  news:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 뉴스 모으기
+        run: |
+          cat > /tmp/news.py <<'PY'
+          # 뜨개 관련 뉴스(구글 뉴스 RSS)를 모아 news.json으로 저장
+          import json, re, urllib.request, urllib.parse, xml.etree.ElementTree as ET
+          from email.utils import parsedate_to_datetime
+          from datetime import datetime, timezone, timedelta
+          Q = [('뜨개질', '근황'), ('손뜨개', '근황'), ('코바늘', '근황'), ('뜨개 축제 OR 핸드메이드페어 OR 니트 페스티벌', '행사'),
+               ('뜨개 광주 OR 뜨개 전남', '우리 동네'), ('뜨개 전시 OR 뜨개 클래스 모집', '행사'), ('털실 OR 뜨개실', '근황')]
+          BAD = re.compile(r'니트릴|니트로|knitro', re.I)
+          items, seen = [], set()
+          for q, kind in Q:
+              url = 'https://news.google.com/rss/search?' + urllib.parse.urlencode({'q': q + ' when:60d', 'hl': 'ko', 'gl': 'KR', 'ceid': 'KR:ko'})
+              try:
+                  req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+                  root = ET.fromstring(urllib.request.urlopen(req, timeout=30).read())
+              except Exception as e:
+                  print('fail', q, e); continue
+              for it in root.iter('item'):
+                  t = (it.findtext('title') or '').strip()
+                  src = (it.findtext('source') or '').strip()
+                  if src and t.endswith(' - ' + src): t = t[:-len(src) - 3]
+                  key = re.sub(r'\W', '', t)[:40]
+                  if not t or key in seen or BAD.search(t): continue
+                  if not re.search(r'뜨개|니트|털실|코바늘|대바늘|핸드메이드|공예', t): continue
+                  seen.add(key)
+                  try: d = parsedate_to_datetime(it.findtext('pubDate')).astimezone(timezone.utc)
+                  except Exception: d = datetime.now(timezone.utc)
+                  k = kind
+                  if re.search(r'축제|페어|페스티벌|박람회|전시|마켓|행사|대회|공모', t): k = '행사'
+                  if re.search(r'광주|전남|목포|순천|여수|나주|광양|담양|화순|해남|무안|영암|보성|곡성|구례|고흥|장흥|강진|완도|진도|신안|함평|영광|장성', t): k = '우리 동네'
+                  items.append({'t': t, 'u': it.findtext('link'), 's': src, 'd': d.strftime('%Y-%m-%dT%H:%M:%SZ'), 'k': k})
+          items.sort(key=lambda x: x['d'], reverse=True)
+          items = items[:80]
+          out = {'updated': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'items': items}
+          if items:
+              json.dump(out, open('news.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=0)
+          print(len(items), 'items')
+          PY
+          python3 /tmp/news.py
+      - name: 저장
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: 뜨개 소식 갱신
+          file_pattern: news.json
