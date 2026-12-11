@@ -18,9 +18,9 @@ jobs:
           from email.utils import parsedate_to_datetime
           from datetime import datetime, timezone, timedelta
           Q = [('뜨개질', '근황'), ('손뜨개', '근황'), ('코바늘', '근황'), ('뜨개 축제 OR 핸드메이드페어 OR 니트 페스티벌', '행사'),
-               ('뜨개 광주 OR 뜨개 전남', '우리 동네'), ('뜨개 전시 OR 뜨개 클래스 모집', '행사'), ('털실 OR 뜨개실', '근황')]
+               ('뜨개 광주 OR 뜨개 전남', '근황'), ('뜨개 전시 OR 뜨개 클래스 모집', '행사'), ('털실 OR 뜨개실', '근황')]
           BAD = re.compile(r'니트릴|니트로|knitro', re.I)
-          items, seen = [], set()
+          items, seen = [], []
           for q, kind in Q:
               url = 'https://news.google.com/rss/search?' + urllib.parse.urlencode({'q': q + ' when:60d', 'hl': 'ko', 'gl': 'KR', 'ceid': 'KR:ko'})
               try:
@@ -32,10 +32,11 @@ jobs:
                   t = (it.findtext('title') or '').strip()
                   src = (it.findtext('source') or '').strip()
                   if src and t.endswith(' - ' + src): t = t[:-len(src) - 3]
-                  key = re.sub(r'\W', '', t)[:40]
-                  if not t or key in seen or BAD.search(t): continue
+                  key = re.sub(r'\W', '', t)
+                  bg = {key[i:i+2] for i in range(len(key) - 1)}
+                  if not t or BAD.search(t) or any(len(bg & o) / max(1, min(len(bg), len(o))) > 0.55 for o in seen): continue
                   if not re.search(r'뜨개|니트|털실|코바늘|대바늘|핸드메이드|공예', t): continue
-                  seen.add(key)
+                  seen.append(bg)
                   try: d = parsedate_to_datetime(it.findtext('pubDate')).astimezone(timezone.utc)
                   except Exception: d = datetime.now(timezone.utc)
                   k = kind
